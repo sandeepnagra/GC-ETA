@@ -131,15 +131,19 @@ def main() -> int:
         try:
             doc = fetcher.get(url, allow_404=True)
         except requests.RequestException as exc:
+            # Whatever the source did, a month the dataset has is not lost.
+            if from_dataset(ym):
+                continue
             # Only the look-ahead month gets this leniency. Since Nov 2026 an
             # unpublished bulletin no longer 404s: adoption.state.gov 302s it to
             # travel.state.gov's 404 page, which sits behind a Cloudflare bot
             # check and answers 403. That broke every daily run on a month that
             # simply is not out yet. A current or past month failing is a real
             # problem with the source and must still stop the run.
-            if (year, month) > current:
-                if from_dataset(ym):
-                    continue
+            # The current month too: its bulletin can be late but not lost, and
+            # check_freshness.py is what says so, without holding back the
+            # Pages deploy. Only a past month we cannot find stops the run.
+            if (year, month) >= current:
                 not_yet.append(ym)
                 not_yet_errors[ym] = str(exc)
                 continue

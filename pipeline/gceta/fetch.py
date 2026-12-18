@@ -97,13 +97,20 @@ class Fetcher:
         # Cloudflare bot check and answers 403. Being sent to the 404 page is
         # the site saying "not found", so treat it as a 404. Keyed on the
         # redirect target, not on the 403, so a 403 on a real page still raises.
-        if (
-            allow_404
-            and response.history
-            and urlparse(response.url).path.endswith("/404.html")
-        ):
-            print(f"  (redirected to a 404 page, treating as not found: {url})", file=sys.stderr)
-            return None
+        #
+        # Since Dec 15 2026 it 301s to travel.state.gov's home page (/en.html)
+        # instead. Either way the mirror is sending us to another site rather
+        # than serving the page, so a redirect that leaves the requested host
+        # also counts as not found. Same rule: keyed on where we were sent,
+        # never on the 403 itself.
+        if allow_404 and response.history:
+            final = urlparse(response.url)
+            if final.path.endswith("/404.html") or final.hostname != urlparse(url).hostname:
+                print(
+                    f"  (redirected to {final.hostname}{final.path}, treating as not found: {url})",
+                    file=sys.stderr,
+                )
+                return None
         response.raise_for_status()
 
         body = response.content
